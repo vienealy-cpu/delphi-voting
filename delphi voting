@@ -1,0 +1,66 @@
+import streamlit as st
+import pandas as pd
+
+# 初始化 session state
+if "round" not in st.session_state:
+    st.session_state.round = 1
+    st.session_state.options = []
+    st.session_state.votes = []
+    st.session_state.active_options = []
+    st.session_state.history = []
+
+st.title("德尔菲多轮淘汰投票系统")
+
+# Step 1: 主持人输入候选项
+if st.session_state.round == 1 and not st.session_state.options:
+    st.subheader("请输入候选项（每行一个）")
+    text = st.text_area("候选项：", "方案A\n方案B\n方案C\n方案D")
+    if st.button("确认候选项"):
+        options = [x.strip() for x in text.split("\n") if x.strip()]
+        st.session_state.options = options
+        st.session_state.active_options = options.copy()
+        st.success(f"候选项已设置：{options}")
+
+# Step 2: 投票界面
+if st.session_state.active_options:
+    st.subheader(f"第 {st.session_state.round} 轮投票")
+    choice = st.radio("请选择一个选项：", st.session_state.active_options)
+
+    if st.button("提交投票"):
+        st.session_state.votes.append(choice)
+        st.success(f"你投票给了 {choice}")
+
+# Step 3: 主持人统计结果
+if st.button("统计结果（主持人用）"):
+    if not st.session_state.votes:
+        st.warning("还没有投票！")
+    else:
+        # 统计票数
+        df = pd.Series(st.session_state.votes).value_counts().reset_index()
+        df.columns = ["选项", "票数"]
+
+        st.write("当前轮次结果：")
+        st.table(df)
+
+        # 保存历史
+        st.session_state.history.append(df.copy())
+
+        # 找到最低票选项
+        min_votes = df["票数"].min()
+        to_eliminate = df[df["票数"] == min_votes]["选项"].tolist()
+
+        # 更新活跃选项
+        st.session_state.active_options = [
+            x for x in st.session_state.active_options if x not in to_eliminate
+        ]
+
+        st.write(f"淘汰选项：{to_eliminate}")
+
+        # 清空本轮投票
+        st.session_state.votes = []
+        st.session_state.round += 1
+
+        # 判断是否结束
+        if len(st.session_state.active_options) == 1:
+            st.success(f"最终获胜选项：{st.session_state.active_options[0]} 🎉")
+            st.session_state.active_options = []
